@@ -624,7 +624,14 @@ function App() {
 
       {/* Footer */}
       <footer className="footer">
-        © 2026 Логарифмы и Показательные Функции · Создано с ❤️ для изучения математики
+        <p>© 2026 Логарифмы и Показательные Функции</p>
+        <p style={{ marginTop: '0.5rem' }}>
+          Создано <a href="https://github.com/Mhmdaris15" target="_blank" rel="noopener noreferrer">Muhammad Aris Septanugroho</a>
+          {' · '}
+          <a href="https://github.com/Mhmdaris15" target="_blank" rel="noopener noreferrer">GitHub</a>
+          {' · '}
+          <a href="https://www.linkedin.com/in/muhammad-aris-septanugroho/" target="_blank" rel="noopener noreferrer">LinkedIn</a>
+        </p>
       </footer>
     </div>
   )
