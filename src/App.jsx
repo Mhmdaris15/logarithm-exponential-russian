@@ -1,9 +1,12 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
+import katex from 'katex'
+import 'katex/dist/katex.min.css'
 import './App.css'
 
 /* ─── DATA ─── */
 const TABS = [
   { id: 'theory', label: '📖 Теория' },
+  { id: 'cards', label: '🃏 Карточки' },
   { id: 'graph', label: '📈 Графики' },
   { id: 'calc', label: '🧮 Калькулятор' },
   { id: 'quiz', label: '✅ Тест' },
@@ -119,6 +122,143 @@ const QUIZ_QUESTIONS = [
     opts: ['2', '3', '10', '100'], correct: 1
   },
 ]
+
+const LOG_STUDY_POINTS = [
+  { ru: "Логарифм по основанию «а» числа «б»", en: "Logarithm of b to the base a", eq: "\\log_a b" },
+  { ru: "По определению логарифма запишем…", en: "By the definition of a logarithm, we can write...", eq: "\\log_a b = x \\iff a^x = b" },
+  { ru: "Представим число как логарифм (логарифмируем число)", en: "Express the number as a logarithm", eq: "x = \\log_a(a^x)" },
+  { ru: "Если основания равны, то аргументы тоже равны", en: "If the bases are equal, then the arguments are equal", eq: "\\log_a f(x) = \\log_a g(x) \\Rightarrow f(x) = g(x)" },
+  { ru: "Запишем сложение логарифмов как умножение их аргументов", en: "The sum of logarithms is the logarithm of the product", eq: "\\log_a x + \\log_a y = \\log_a(x \\cdot y)" },
+  { ru: "Запишем вычитание логарифмов как деление их аргументов", en: "The difference of logarithms is the logarithm of the quotient", eq: "\\log_a x - \\log_a y = \\log_a\\left(\\frac{x}{y}\\right)" },
+  { ru: "Вынести степень как коэффициент перед логарифмом", en: "Factor out the exponent as a coefficient", eq: "\\log_a(x^p) = p \\cdot \\log_a x" },
+  { ru: "Записать коэффициент как степень аргумента/основания", en: "Move the coefficient to the exponent", eq: "p \\cdot \\log_a x = \\log_a(x^p)" },
+  { ru: "Перейти к новому основанию", en: "Change of base formula", eq: "\\log_a b = \\frac{\\log_c b}{\\log_c a}" },
+  { ru: "По свойству логарифма", en: "By the properties of logarithms", eq: "a^{\\log_a b} = b" },
+  { ru: "Если произведение равно нулю, то один из множителей равен нулю", en: "Zero Product Property", eq: "f(x) \\cdot g(x) = 0 \\Rightarrow f(x)=0 \\lor g(x)=0" },
+  { ru: "Если дробь равна нулю, то числитель ноль", en: "Numerator must be zero", eq: "\\frac{f(x)}{g(x)} = 0 \\Rightarrow f(x)=0, g(x) \\neq 0" },
+]
+
+const EXP_STUDY_POINTS = [
+  { ru: "Сводить (свести) уравнение к виду простейшего", en: "Reduce the equation to its simplest form", eq: "a^{f(x)} = a^b" },
+  { ru: "Группировать так, чтобы слева и справа были одинаковые основания", en: "Group terms so that the bases on both sides are the same", eq: "a^{f(x)} = a^{g(x)}" },
+  { ru: "Если основания равны, то показатели тоже равны", en: "If the bases are equal, then the exponents are equal", eq: "a^x = a^y \\Rightarrow x = y" },
+  { ru: "Записать произведения, как пропорцию", en: "Write the product as a proportion", eq: "a \\cdot b = c \\cdot d \\Rightarrow \\frac{a}{c} = \\frac{d}{b}" },
+  { ru: "Вынести общий множитель за скобки", en: "Factor out the greatest common factor (GCF)", eq: "a^x + a^{x+1} = a^x(1 + a)" },
+  { ru: "Разложить на множители", en: "Factorize / Factor the expression", eq: "x^2 - a^2 = (x-a)(x+a)" },
+  { ru: "Представить 1 как число в степени 0", en: "Represent 1 as a base raised to the power of zero", eq: "1 = a^0" },
+  { ru: "Использовать свойства степеней", en: "Use exponent properties", eq: "a^n \\cdot a^m = a^{n+m}" },
+  { ru: "Логарифмировать число", en: "Take the logarithm of the number", eq: "5^x = 7 \\Rightarrow \\log 5^x = \\log 7" },
+  { ru: "Представить 9 как 3 в квадрате", en: "Express 9 as 3 squared", eq: "9 = 3^2" },
+]
+
+/* ─── KATEX HELPER ─── */
+function TeX({ math, display = true }) {
+  const ref = useRef(null)
+  useEffect(() => {
+    if (ref.current) {
+      try {
+        katex.render(math, ref.current, { displayMode: display, throwOnError: false })
+      } catch { ref.current.textContent = math }
+    }
+  }, [math, display])
+  return <span ref={ref} />
+}
+
+/* ─── FLASHCARDS COMPONENT ─── */
+function Flashcards() {
+  const [section, setSection] = useState('log')
+  const [index, setIndex] = useState(0)
+  const [flipped, setFlipped] = useState(false)
+  const [learned, setLearned] = useState(new Set())
+
+  const cards = section === 'log' ? LOG_STUDY_POINTS : EXP_STUDY_POINTS
+  const card = cards[index]
+
+  const flip = () => setFlipped(f => !f)
+  const next = () => { setIndex(i => (i + 1) % cards.length); setFlipped(false) }
+  const prev = () => { setIndex(i => (i - 1 + cards.length) % cards.length); setFlipped(false) }
+  const toggleLearned = () => {
+    setLearned(prev => {
+      const key = `${section}-${index}`
+      const next = new Set(prev)
+      next.has(key) ? next.delete(key) : next.add(key)
+      return next
+    })
+  }
+  const switchSection = (s) => { setSection(s); setIndex(0); setFlipped(false) }
+  const learnedCount = [...learned].filter(k => k.startsWith(section)).length
+
+  return (
+    <div>
+      <div className="section-title">
+        <span className="icon">🃏</span> Карточки для запоминания
+      </div>
+      <div className="graph-controls" style={{ marginBottom: '1.5rem', marginTop: 0 }}>
+        <button className={`graph-btn${section === 'log' ? ' active' : ''}`} onClick={() => switchSection('log')}>
+          Логарифмы ({[...learned].filter(k => k.startsWith('log')).length}/{LOG_STUDY_POINTS.length})
+        </button>
+        <button className={`graph-btn${section === 'exp' ? ' active' : ''}`} onClick={() => switchSection('exp')}>
+          Показательная ({[...learned].filter(k => k.startsWith('exp')).length}/{EXP_STUDY_POINTS.length})
+        </button>
+      </div>
+
+      {/* Progress bar */}
+      <div className="fc-progress">
+        <div className="fc-progress-bar" style={{ width: `${(learnedCount / cards.length) * 100}%` }} />
+      </div>
+      <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '1.25rem', textAlign: 'center' }}>
+        {learnedCount} из {cards.length} изучено · Карточка {index + 1} / {cards.length}
+      </div>
+
+      {/* Card */}
+      <div className="fc-scene" onClick={flip}>
+        <div className={`fc-card${flipped ? ' fc-flipped' : ''}`}>
+          {/* Front — Russian + Equation */}
+          <div className="fc-face fc-front">
+            <div className="fc-lang-badge">🇷🇺 Русский</div>
+            <div className="fc-text">{card.ru}</div>
+            <div className="fc-equation">
+              <TeX math={card.eq} />
+            </div>
+            <div className="fc-hint">Нажмите для перевода →</div>
+          </div>
+          {/* Back — English + Equation */}
+          <div className="fc-face fc-back">
+            <div className="fc-lang-badge">🇬🇧 English</div>
+            <div className="fc-text">{card.en}</div>
+            <div className="fc-equation">
+              <TeX math={card.eq} />
+            </div>
+            <div className="fc-hint">Click to flip back →</div>
+          </div>
+        </div>
+      </div>
+
+      {/* Controls */}
+      <div className="fc-controls">
+        <button className="fc-btn" onClick={prev}>← Назад</button>
+        <button
+          className={`fc-btn fc-btn-learn${learned.has(`${section}-${index}`) ? ' fc-learned' : ''}`}
+          onClick={(e) => { e.stopPropagation(); toggleLearned() }}
+        >
+          {learned.has(`${section}-${index}`) ? '✓ Изучено' : '○ Отметить'}
+        </button>
+        <button className="fc-btn" onClick={next}>Далее →</button>
+      </div>
+
+      {/* Card dots */}
+      <div className="fc-dots">
+        {cards.map((_, i) => (
+          <button
+            key={i}
+            className={`fc-dot${i === index ? ' fc-dot-active' : ''}${learned.has(`${section}-${i}`) ? ' fc-dot-learned' : ''}`}
+            onClick={() => { setIndex(i); setFlipped(false) }}
+          />
+        ))}
+      </div>
+    </div>
+  )
+}
 
 /* ─── GRAPH COMPONENT ─── */
 function Graph() {
@@ -476,6 +616,7 @@ function App() {
       {/* Content */}
       <main className="content animate-fade-in" key={tab}>
         {tab === 'theory' && <Theory />}
+        {tab === 'cards' && <Flashcards />}
         {tab === 'graph' && <Graph />}
         {tab === 'calc' && <Calculator />}
         {tab === 'quiz' && <Quiz />}
